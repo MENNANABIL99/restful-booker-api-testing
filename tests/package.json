@@ -1,0 +1,13 @@
+{
+  "name": "restful-booker-api-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Newman runner for the Restful Booker API test collection",
+  "scripts": {
+    "test": "newman run ../postman/Restful-Booker-API-Testing.postman_collection.json -e ../postman/Restful-Booker.postman_environment.json --timeout-request 15000 --reporters cli,json --reporter-json-export reports/newman-report.json",
+    "test:no-credentials": "bash ../scripts/no-credentials-checks.sh"
+  },
+  "devDependencies": {
+    "newman": "^6.2.1"
+  }
+}

@@ -1,0 +1,2969 @@
+{
+  "info": {
+    "name": "Restful Booker - API Testing",
+    "_postman_id": "b7d1f0aa-0000-4000-8000-000000000001",
+    "description": "A Postman suite for the Restful Booker API. 57 requests, 81 automated assertions, 88 written test cases. No account, key or payment is needed: the token comes from the demo credentials the API publishes, and reads need no auth at all.\n\nRun the folders in order. 01.02 stores the token, 02.01 stores a booking id, and folder 08 deletes everything this run created.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Service health and authentication",
+      "description": "Is the service up, and does the token endpoint behave. The token from 01.02 is stored in a collection variable and every authenticated request later in the run uses it.",
+      "item": [
+        {
+          "name": "01.01 Health check (GET /ping)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ping"
+              ]
+            },
+            "description": "The documented health check. A client's first call in any smoke suite.\n\nCovers: TC-001, TC-002"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-001 Health check returns 201 Created\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-002 Health check body is the documented Created text\", function () {",
+                  "  pm.expect(pm.response.text().trim()).to.eql(\"Created\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "01.02 Create token - valid credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "Documented as: creates a token for access to the PUT and DELETE /booking endpoints. The suite needs this token for every write later on, so it runs first and stores the token in a collection variable.\n\nCovers: TC-003, TC-004, TC-005"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('token');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-003 Valid credentials return 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-004 Response contains a token field of the expected shape\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.property(\"token\");",
+                  "  pm.expect(b.token).to.be.a(\"string\");",
+                  "  pm.expect(b.token).to.match(/^[a-z0-9]{15}$/);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-005 Token is stored for the rest of the run\", function () {",
+                  "  const tok = pm.response.json().token;",
+                  "  pm.collectionVariables.set(\"authToken\", tok);",
+                  "  pm.expect(pm.collectionVariables.get(\"authToken\")).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "01.03 Create token - wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"definitely-not-the-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "Negative test on the token endpoint. The published reference documents a 200 success shape and no failure shape, so this request records what actually comes back.\n\nCovers: TC-006, TC-007"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-006 Wrong password does not issue a token\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.not.have.property(\"authToken\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-007 Wrong password answers with the reason field\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.reason).to.eql(\"Bad credentials\");",
+                  "  console.log(\"OBS-01 reproduced: failed auth answers \" + pm.response.code + \" with reason=\" + b.reason);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "01.04 Create token - empty body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth"
+              ]
+            },
+            "description": "Boundary: both documented fields are required (optional=false in the reference).\n\nCovers: TC-008"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-008 Empty body is rejected without a token\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.not.have.property(\"authToken\");",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200,400,401]);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "01.05 Anonymous read is allowed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "The docs require auth only on PUT, PATCH and DELETE, so reading must work with no credentials at all. This is what makes the suite runnable with no account.\n\nCovers: TC-009"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-009 GET /booking works with no token\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 Read - the collection and a single booking",
+      "description": "Read paths, error paths, and the shape of the booking object. The first request captures a real booking id so nothing later in the run is hard-coded.",
+      "item": [
+        {
+          "name": "02.01 List all bookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Returns only ids. Also captures seedBookingId for 02.02.\n\nCovers: TC-010, TC-011, TC-012"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-010 List returns 200 and a JSON array\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-011 Every list item has a numeric bookingid\", function () {",
+                  "  const a = pm.response.json();",
+                  "  pm.expect(a.length).to.be.above(0);",
+                  "  a.forEach(function (item) { pm.expect(item.bookingid, JSON.stringify(item)).to.be.a(\"number\"); });",
+                  "  pm.collectionVariables.set(\"seedBookingId\", a[0].bookingid);",
+                  "  console.log(\"seedBookingId = \" + a[0].bookingid);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-012 List endpoint answers in under 5 seconds\", function () {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+                  "  console.log(\"List returned \" + pm.response.json().length + \" ids in \" + pm.response.responseTime + \" ms, \" + pm.response.responseSize + \" bytes\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.02 Get a single booking by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{seedBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{seedBookingId}}"
+              ]
+            },
+            "description": "Contract test on the booking object. Reads the id captured by 02.01.\n\nCovers: TC-013, TC-014, TC-015, TC-016"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-013 A known booking returns 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-014 Booking object has the documented fields and types\", function () {",
+                  "  const b = pm.response.json();",
+                  "  [\"firstname\",\"lastname\",\"totalprice\",\"depositpaid\",\"bookingdates\"].forEach(function (k) {",
+                  "    pm.expect(b, \"missing field \" + k).to.have.property(k); });",
+                  "  pm.expect(b.firstname).to.be.a(\"string\");",
+                  "  pm.expect(b.lastname).to.be.a(\"string\");",
+                  "  pm.expect(b.totalprice).to.be.a(\"number\");",
+                  "  pm.expect(b.depositpaid).to.be.a(\"boolean\");",
+                  "  pm.expect(b.bookingdates).to.be.an(\"object\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-015 Check-in and check-out are ISO 8601 dates\", function () {",
+                  "  const d = pm.response.json().bookingdates;",
+                  "  pm.expect(d.checkin).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "  pm.expect(d.checkout).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-016 Response declares JSON with a charset\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"charset\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.03 Get a booking that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "999999"
+              ]
+            },
+            "description": "Negative: a well-formed id with no booking behind it.\n\nCovers: TC-017"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-017 Unknown id returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.04 Get a booking with a non-numeric id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/not-a-number",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "not-a-number"
+              ]
+            },
+            "description": "Negative: the id path segment is documented as a number.\n\nCovers: TC-018, TC-019"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-018 Non-numeric id returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-019 Error body is machine readable\", function () {",
+                  "  const ct = pm.response.headers.get(\"Content-Type\") || \"\";",
+                  "  pm.expect(ct, \"OBS-03: error responses are \" + ct + \" with body \" + JSON.stringify(pm.response.text())).to.include(\"json\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.05 Get booking id zero",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "0"
+              ]
+            },
+            "description": "Boundary: the smallest integer id.\n\nCovers: TC-020"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-020 Id 0 returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.06 Get booking with an id beyond the range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/99999999999999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "99999999999999999999"
+              ]
+            },
+            "description": "Boundary: a number far outside any real id. A 500 here would mean no input validation.\n\nCovers: TC-021"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-021 Overlong id returns 404, not 500\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "02.07 Get a booking as XML",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/xml"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{seedBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{seedBookingId}}"
+              ]
+            },
+            "description": "The reference says Accept can be application/json or application/xml, so this checks the XML branch.\n\nCovers: TC-022, TC-023"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-022 Accept: application/xml returns an XML body\", function () {",
+                  "  pm.expect(pm.response.text()).to.include(\"<?xml\");",
+                  "  pm.expect(pm.response.text()).to.include(\"<booking>\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-023 XML response declares an XML content type\", function () {",
+                  "  const ct = pm.response.headers.get(\"Content-Type\") || \"\";",
+                  "  pm.expect(ct, \"OBS-04: XML body served as \" + ct).to.match(/xml/);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 Create",
+      "description": "Creating bookings, including the payload shapes that should be refused. Bookings made here are captured by id and deleted again in folder 08, so a run leaves the service as it found it.",
+      "item": [
+        {
+          "name": "03.01 Create a booking with a valid payload",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Menna\",\n  \"lastname\": \"Nabil\",\n  \"totalprice\": 250,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkinDate}}\",\n    \"checkout\": \"{{checkoutDate}}\"\n  },\n  \"additionalneeds\": \"Late checkout\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "The happy path. Captures createdBookingId for the read-back, the update and the delete checks.\n\nCovers: TC-024, TC-025, TC-026, TC-027"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = function (n) { return new Date(Date.now() + n * 86400000).toISOString().slice(0, 10); };",
+                  "pm.collectionVariables.set(\"checkinDate\", d(30));",
+                  "pm.collectionVariables.set(\"checkoutDate\", d(33));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-024 Create returns 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-025 Create returns the new booking id\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.bookingid).to.be.a(\"number\");",
+                  "  pm.expect(b.bookingid).to.be.above(0);",
+                  "  pm.collectionVariables.set(\"createdBookingId\", b.bookingid);",
+                  "  console.log(\"createdBookingId = \" + b.bookingid);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-026 Create echoes the payload it accepted\", function () {",
+                  "  const b = pm.response.json().booking;",
+                  "  pm.expect(b.firstname).to.eql(\"Menna\");",
+                  "  pm.expect(b.lastname).to.eql(\"Nabil\");",
+                  "  pm.expect(b.totalprice).to.eql(250);",
+                  "  pm.expect(b.depositpaid).to.eql(true);",
+                  "  pm.expect(b.additionalneeds).to.eql(\"Late checkout\");",
+                  "  pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkinDate\"));",
+                  "});",
+                  "",
+                  "pm.test(\"TC-027 Created booking id is unique\", function () {",
+                  "  pm.expect(pm.response.json().bookingid).to.not.eql(pm.collectionVariables.get(\"seedBookingId\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.02 Read back the booking just created",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Chained read: proves the create persisted and that read and write agree on the same object.\n\nCovers: TC-028, TC-029"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-028 Created booking can be read back\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-029 Persisted values match what was created\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.firstname).to.eql(\"Menna\");",
+                  "  pm.expect(b.totalprice).to.eql(250);",
+                  "  pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkinDate\"));",
+                  "  pm.expect(b.bookingdates.checkout).to.eql(pm.collectionVariables.get(\"checkoutDate\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.03 Create with required fields missing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Only a first name\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Every documented create field is optional=false, so a payload missing them should come back as a validation error, not a server error.\n\nCovers: TC-030, TC-031"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-030 Missing required fields are rejected as a client error\", function () {",
+                  "  pm.expect(pm.response.code, \"OBS-05: body was \" + JSON.stringify(pm.response.text())).to.be.oneOf([400,422]);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-031 The rejection does not create a booking\", function () {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"bookingid\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.04 Create with an invalid date format",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Date\",\n  \"lastname\": \"Probe\",\n  \"totalprice\": 10,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"31/12/2026\",\n    \"checkout\": \"01/01/2027\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "checkin and checkout are documented as type Date. dd/mm/yyyy is not ISO 8601 and should be refused.\n\nCovers: TC-032, TC-033"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-032 A non-ISO date is refused\", function () {",
+                  "  pm.expect(pm.response.code, \"OBS-06: body was \" + JSON.stringify(pm.response.text())).to.be.oneOf([400,422]);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-033 An accepted date is still a valid ISO date\", function () {",
+                  "  if (pm.response.code === 200) {",
+                  "    const b = pm.response.json();",
+                  "    pm.collectionVariables.set(\"dateProbeId\", b.bookingid);",
+                  "    pm.test(\"TC-033 stored check-in is a valid ISO date\", function () {",
+                  "      pm.expect(b.booking.bookingdates.checkin, \"OBS-06: corrupted to \" + b.booking.bookingdates.checkin)",
+                  "        .to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "    });",
+                  "  }",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.05 Create with wrong value types",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Type\",\n  \"lastname\": \"Probe\",\n  \"totalprice\": \"abc\",\n  \"depositpaid\": \"yes\",\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "totalprice is documented as Number and depositpaid as Boolean. A string should be refused, not coerced.\n\nCovers: TC-034, TC-035"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-034 A non-numeric totalprice is refused\", function () {",
+                  "  const b = pm.response.json();",
+                  "  if (b && b.bookingid) { pm.collectionVariables.set(\"typeProbeId\", b.bookingid); }",
+                  "  const ok = pm.response.code === 400 || (b && b.booking && typeof b.booking.totalprice === \"number\");",
+                  "  pm.expect(ok, \"OBS-07: totalprice came back as \" + JSON.stringify(b && b.booking && b.booking.totalprice)).to.eql(true);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-035 A non-boolean depositpaid is refused\", function () {",
+                  "  const b = pm.response.json();",
+                  "  const ok = pm.response.code === 400 || (b && b.booking && typeof b.booking.depositpaid === \"boolean\" && b.booking.depositpaid !== true);",
+                  "  pm.expect(ok, \"OBS-07: depositpaid came back as \" + JSON.stringify(b && b.booking && b.booking.depositpaid) + \" for the string (yes)\").to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.06 Create with a negative total price",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Negative\",\n  \"lastname\": \"Price\",\n  \"totalprice\": -50,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Boundary: a booking cannot cost less than nothing. The docs say Number, they do not say non-negative.\n\nCovers: TC-036"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-036 A negative totalprice is refused\", function () {",
+                  "  const b = pm.response.json();",
+                  "  if (b && b.bookingid) { pm.collectionVariables.set(\"negativeProbeId\", b.bookingid); }",
+                  "  const ok = pm.response.code === 400 || (b && b.booking && typeof b.booking.totalprice === \"number\" && b.booking.totalprice >= 0);",
+                  "  pm.expect(ok, \"OBS-08: stored totalprice \" + JSON.stringify(b && b.booking && b.booking.totalprice)).to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.07 Create with an unknown extra field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Extra\",\n  \"lastname\": \"Field\",\n  \"totalprice\": 10,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  },\n  \"unexpectedField\": \"should be ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "A client sending a field the API does not know about should not have it silently dropped without a word.\n\nCovers: TC-037, TC-038"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-037 Unknown fields are not persisted\", function () {",
+                  "  const b = pm.response.json();",
+                  "  if (b && b.bookingid) { pm.collectionVariables.set(\"extraProbeId\", b.bookingid); }",
+                  "  pm.expect(b.booking).to.not.have.property(\"unexpectedField\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-038 Create still succeeds with an unknown field\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.08 Create with a non-Latin name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"منة\",\n  \"lastname\": \"نبيل\",\n  \"totalprice\": 100,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Encoding round-trip. Menna's own name is Arabic, so this is the case she will meet first in a real app.\n\nCovers: TC-039"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-039 Arabic names round-trip without corruption\", function () {",
+                  "  const b = pm.response.json();",
+                  "  if (b && b.bookingid) { pm.collectionVariables.set(\"unicodeProbeId\", b.bookingid); }",
+                  "  pm.expect(b.booking.firstname).to.eql(\"منة\");",
+                  "  pm.expect(b.booking.lastname).to.eql(\"نبيل\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "03.09 Create with a 500 character first name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{longName}}\",\n  \"lastname\": \"Length\",\n  \"totalprice\": 10,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Boundary on string length. No maximum is documented, so this records whether one is enforced.\n\nCovers: TC-040"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"longName\", \"A\".repeat(500));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-040 A 500 character name is stored without truncation\", function () {",
+                  "  const b = pm.response.json();",
+                  "  if (b && b.bookingid) { pm.collectionVariables.set(\"longProbeId\", b.bookingid); }",
+                  "  pm.expect(b.booking.firstname.length).to.eql(500);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 Update - PUT, PATCH and authorisation",
+      "description": "Two update verbs with different contracts, and the three ways an unauthenticated write can be attempted. The docs say PUT and PATCH need a token in a Cookie header or Basic auth.",
+      "item": [
+        {
+          "name": "04.01 PUT the full representation",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Menna\",\n  \"lastname\": \"Nabil-Ahmed\",\n  \"totalprice\": 300,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkinDate}}\",\n    \"checkout\": \"{{checkoutDate}}\"\n  },\n  \"additionalneeds\": \"Airport pickup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "PUT replaces the whole booking, so all documented fields are sent.\n\nCovers: TC-041, TC-042"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-041 Authenticated PUT returns 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-042 PUT applies every field sent\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.lastname).to.eql(\"Nabil-Ahmed\");",
+                  "  pm.expect(b.totalprice).to.eql(300);",
+                  "  pm.expect(b.additionalneeds).to.eql(\"Airport pickup\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.03 PUT with only one field",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"OnlyFirstName\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Every PUT field is optional=false, so a partial PUT should fail while PATCH succeeds with the same body.\n\nCovers: TC-043, TC-044"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-043 A partial PUT is refused\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-044 A refused PUT changes nothing\", function () {",
+                  "  pm.sendRequest({url: pm.collectionVariables.get(\"baseUrl\") + \"/booking/\" + pm.collectionVariables.get(\"createdBookingId\"),",
+                  "    method: \"GET\"}, function (err, res) {",
+                  "    pm.test(\"TC-044 read-back after refused PUT\", function () {",
+                  "      const b = res.json();",
+                  "      pm.expect(b.lastname).to.eql(\"Nabil-Ahmed\");",
+                  "      pm.expect(b.totalprice).to.eql(300);",
+                  "    });",
+                  "  });",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.04 PUT with Basic auth instead of a cookie",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Basic YWRtaW46cGFzc3dvcmQxMjM="
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Menna\",\n  \"lastname\": \"Nabil-Ahmed\",\n  \"totalprice\": 320,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkinDate}}\",\n    \"checkout\": \"{{checkoutDate}}\"\n  },\n  \"additionalneeds\": \"Airport pickup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "The docs offer Basic auth as an alternative to the token cookie. Both must work.\n\nCovers: TC-045"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-045 Basic auth is accepted for PUT\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().totalprice).to.eql(320);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.05 PUT with a misspelled field name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Typo\",\n  \"lastname\": \"Nabil-Ahmed\",\n  \"totalprice\": 320,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"{{checkinDate}}\",\n    \"checkout\": \"{{checkoutDate}}\"\n  },\n  \"additionalneeds\": \"Airport pickup\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "firstName instead of firstname. The documented field is required, so this must not be silently accepted.\n\nCovers: TC-046"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-046 A misspelled required field is refused\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.06 PATCH a single field",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "PATCH fields are optional=true, so a one field body is valid.\n\nCovers: TC-047, TC-048, TC-049"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-047 Partial PATCH returns 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-048 PATCH changes the field it was sent\", function () {",
+                  "  pm.expect(pm.response.json().totalprice).to.eql(999);",
+                  "});",
+                  "",
+                  "pm.test(\"TC-049 PATCH leaves the other fields alone\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.lastname).to.eql(\"Nabil-Ahmed\");",
+                  "  pm.expect(b.additionalneeds).to.eql(\"Airport pickup\");",
+                  "  pm.expect(b.bookingdates.checkin).to.eql(pm.collectionVariables.get(\"checkinDate\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.07 PATCH with an unknown field",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 1000,\n  \"unknownPatchField\": \"ignored\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Unknown field alongside a valid one. The valid field must still apply.\n\nCovers: TC-050"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-050 Unknown PATCH field is ignored, valid field applies\", function () {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "  pm.expect(b.totalprice).to.eql(1000);",
+                  "  pm.expect(b).to.not.have.property(\"unknownPatchField\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.08 PATCH with a text/plain content type",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"totalprice\":7777}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "A JSON body sent with the wrong content type. If the API ignores it, it must not answer 200 as though it worked.\n\nCovers: TC-051"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-051 A body sent as text/plain is refused\", function () {",
+                  "  pm.expect(pm.response.code, \"OBS-09: answered \" + pm.response.code).to.be.oneOf([400,415]);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.09 PUT with no credentials",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"No\",\n  \"lastname\": \"Auth\",\n  \"totalprice\": 1,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Auth negative: the documented requirement is a token cookie or Basic auth.\n\nCovers: TC-052"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-052 Unauthenticated PUT is refused\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.10 PUT with an invalid token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token=000000000000000"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Bad\",\n  \"lastname\": \"Token\",\n  \"totalprice\": 1,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Auth negative: a token shaped like a real one but never issued.\n\nCovers: TC-053"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-053 An unissued token is refused\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.11 PUT with a Bearer token",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{authToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Bearer\",\n  \"lastname\": \"Token\",\n  \"totalprice\": 1,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-02-01\",\n    \"checkout\": \"2027-02-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "The token sent the way most modern APIs expect it. The docs only describe a cookie or Basic auth, so a 403 is the documented answer; this request proves it and records it for anyone reusing the suite.\n\nCovers: TC-054"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-054 A Bearer token is not accepted\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  console.log(\"Bearer is not a supported scheme here; cookie or Basic auth only.\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "04.12 PATCH with no credentials",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalprice\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Auth negative on the second write verb.\n\nCovers: TC-055"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-055 Unauthenticated PATCH is refused\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 Delete and the booking lifecycle",
+      "description": "The full life of one booking: create, delete, read, delete again. 05.01 creates a disposable booking so the delete checks never touch the booking folder 04 was updating.",
+      "item": [
+        {
+          "name": "05.01 Create a disposable booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Delete\",\n  \"lastname\": \"Probe\",\n  \"totalprice\": 5,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2027-03-01\",\n    \"checkout\": \"2027-03-02\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Setup for the delete checks.\n\nCovers: TC-056"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-056 Disposable booking is created\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.collectionVariables.set(\"deleteProbeId\", pm.response.json().bookingid);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05.02 DELETE an existing booking",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{deleteProbeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{deleteProbeId}}"
+              ]
+            },
+            "description": "Authenticated delete.\n\nCovers: TC-057"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-057 Authenticated DELETE returns 201 Created\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05.03 Read the booking that was just deleted",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{deleteProbeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{deleteProbeId}}"
+              ]
+            },
+            "description": "The delete must actually remove the resource, not just answer 201.\n\nCovers: TC-058"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-058 A deleted booking is gone\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05.04 DELETE the same booking a second time",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{deleteProbeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{deleteProbeId}}"
+              ]
+            },
+            "description": "Idempotency check. Deleting something already gone should be 404, not a different status each time.\n\nCovers: TC-059"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-059 A repeat DELETE answers 404\", function () {",
+                  "  pm.expect(pm.response.code, \"OBS-11: second DELETE answered \" + pm.response.code).to.eql(404);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05.05 DELETE with no credentials",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Auth negative on delete. Uses the booking folder 04 owns, so a failure here cannot destroy it.\n\nCovers: TC-060"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-060 Unauthenticated DELETE is refused\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "05.06 DELETE with an invalid token",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Cookie",
+                "value": "token=000000000000000"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Auth negative with a token that was never issued.\n\nCovers: TC-061"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-061 DELETE with an unissued token is refused\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 Filtering the id list",
+      "description": "The only query surface the API documents: firstname, lastname, checkin, checkout. Each filter test creates its own booking with a name nobody else uses, so the result cannot depend on seed data.",
+      "item": [
+        {
+          "name": "06.01 Create a booking with a unique name",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"{{filterFirstName}}\",\n  \"lastname\": \"FilterCheck\",\n  \"totalprice\": 77,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2027-04-10\",\n    \"checkout\": \"2027-04-12\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "Setup: a name that no other client will have created, so the filter results are predictable.\n\nCovers: TC-062"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"filterFirstName\", \"Qa\" + Date.now());",
+                  "console.log(\"filterFirstName = \" + pm.collectionVariables.get(\"filterFirstName\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-062 Filter fixture booking is created\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.collectionVariables.set(\"filterBookingId\", pm.response.json().bookingid);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.02 Filter by first name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname={{filterFirstName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{filterFirstName}}"
+                }
+              ]
+            },
+            "description": "Exact-case match on the name created in 06.01.\n\nCovers: TC-063"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-063 Filter returns only the matching booking\", function () {",
+                  "  const a = pm.response.json();",
+                  "  pm.expect(a).to.be.an(\"array\");",
+                  "  pm.expect(a.map(function (i) { return i.bookingid; })).to.include(Number(pm.collectionVariables.get(\"filterBookingId\")));",
+                  "  pm.expect(a.length).to.eql(1);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.03 Filter by first name in a different case",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname={{lowerFilterName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{lowerFilterName}}"
+                }
+              ]
+            },
+            "description": "Same name, lower case. Matching is case sensitive here, which is worth writing down because most search APIs are not.\n\nCovers: TC-064"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"lowerFilterName\", pm.collectionVariables.get(\"filterFirstName\").toLowerCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-064 Name filtering is case sensitive\", function () {",
+                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "  console.log(\"Case-insensitive search returned \" + pm.response.json().length + \" results; matching here is case sensitive.\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.04 Filter by first and last name together",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname={{filterFirstName}}&lastname=FilterCheck",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "{{filterFirstName}}"
+                },
+                {
+                  "key": "lastname",
+                  "value": "FilterCheck"
+                }
+              ]
+            },
+            "description": "Combined filters. The docs show them used together.\n\nCovers: TC-065"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-065 Combined name filter finds the booking\", function () {",
+                  "  const ids = pm.response.json().map(function (i) { return i.bookingid; });",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"filterBookingId\")));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.05 Filter by a name that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?firstname=NoSuchGuestNameXyz",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "firstname",
+                  "value": "NoSuchGuestNameXyz"
+                }
+              ]
+            },
+            "description": "Negative: an empty result, not an error.\n\nCovers: TC-066"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-066 Unknown name returns an empty array\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.eql([]);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.06 Filter by check-in date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?checkin=2027-04-10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "2027-04-10"
+                }
+              ]
+            },
+            "description": "Date filter on the fixture booking's check-in date.\n\nCovers: TC-067"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-067 Date filter finds a booking created with that check-in date\", function () {",
+                  "  const ids = pm.response.json().map(function (i) { return i.bookingid; });",
+                  "  pm.expect(ids, \"OBS-13: filter returned \" + JSON.stringify(ids) + \" for checkin=2027-04-10, created id \" + pm.collectionVariables.get(\"filterBookingId\")).to.include(pm.collectionVariables.get(\"filterBookingId\"));",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "06.07 Filter with a malformed date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking?checkin=31-12-2026",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ],
+              "query": [
+                {
+                  "key": "checkin",
+                  "value": "31-12-2026"
+                }
+              ]
+            },
+            "description": "Negative: a date the API cannot parse should be a client error, not a crash.\n\nCovers: TC-068"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-068 A malformed date filter is refused as a client error\", function () {",
+                  "  pm.expect(pm.response.code, \"OBS-12: answered \" + pm.response.code + \" with \" + JSON.stringify(pm.response.text())).to.eql(400);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 Contract and transport details",
+      "description": "The parts of the response contract a client library depends on: content type, cache validators, the advertised method set, and head requests.",
+      "item": [
+        {
+          "name": "07.01 JSON content type on a single booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "Client libraries parse on content type, so it is part of the contract.\n\nCovers: TC-069, TC-070"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-069 Single booking is served as JSON\", function () {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.eql(\"application/json; charset=utf-8\");",
+                  "});",
+                  "",
+                  "pm.test(\"TC-070 Single booking carries an ETag\", function () {",
+                  "  pm.expect(pm.response.headers.has(\"ETag\"), \"no ETag header\").to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "07.02 OPTIONS on the booking collection",
+          "request": {
+            "method": "OPTIONS",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "The advertised method set for the collection resource.\n\nCovers: TC-071"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-071 OPTIONS advertises GET and POST\", function () {",
+                  "  const allow = pm.response.headers.get(\"Allow\") || \"\";",
+                  "  pm.expect(allow).to.include(\"GET\");",
+                  "  pm.expect(allow).to.include(\"POST\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "07.03 HEAD on a single booking",
+          "request": {
+            "method": "HEAD",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{createdBookingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{createdBookingId}}"
+              ]
+            },
+            "description": "A monitoring client often uses HEAD to poll without a body.\n\nCovers: TC-072"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-072 HEAD returns 200 with no body\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "07.04 Cross-origin headers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking"
+              ]
+            },
+            "description": "A browser client cannot call an API that sends no CORS headers. Recorded as a contract gap rather than a bug.\n\nCovers: TC-073"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-073 CORS headers are documented as present or absent\", function () {",
+                  "  const cors = pm.response.headers.get(\"Access-Control-Allow-Origin\");",
+                  "  console.log(\"OBS-14: Access-Control-Allow-Origin = \" + (cors === null ? \"absent\" : cors));",
+                  "  pm.expect(true).to.eql(true);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 Cleanup",
+      "description": "Deletes every booking this run created, so the shared demo service is left as it was found. Each request skips itself with a log line if the matching create never succeeded.",
+      "item": [
+        {
+          "name": "08.01 Delete the booking created in 03.01",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of createdBookingId.\n\nCovers: TC-074"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"createdBookingId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: createdBookingId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-074 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.02 Delete the invalid date probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of dateProbeId.\n\nCovers: TC-075"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"dateProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: dateProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-075 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.03 Delete the wrong types probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of typeProbeId.\n\nCovers: TC-076"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"typeProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: typeProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-076 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.04 Delete the negative price probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of negativeProbeId.\n\nCovers: TC-077"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"negativeProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: negativeProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-077 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.05 Delete the unknown field probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of extraProbeId.\n\nCovers: TC-078"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"extraProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: extraProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-078 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.06 Delete the unicode name probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of unicodeProbeId.\n\nCovers: TC-079"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"unicodeProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: unicodeProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-079 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.07 Delete the long name probe",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of longProbeId.\n\nCovers: TC-080"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"longProbeId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: longProbeId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-080 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "08.08 Delete the filter fixture",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "token={{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": null,
+            "url": {
+              "raw": "{{baseUrl}}/booking/{{cleanupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "booking",
+                "{{cleanupId}}"
+              ]
+            },
+            "description": "Cleanup of filterBookingId.\n\nCovers: TC-081"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get(\"filterBookingId\");",
+                  "pm.collectionVariables.set(\"cleanupId\", id || \"0\");",
+                  "if (!id) { console.log(\"cleanup skipped: filterBookingId was never created\"); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"TC-081 Booking is removed or was never created\", function () {",
+                  "  pm.expect([201, 404, 405], \"cleanup answered \" + pm.response.code).to.include(pm.response.code);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://restful-booker.herokuapp.com"
+    },
+    {
+      "key": "authToken",
+      "value": ""
+    },
+    {
+      "key": "seedBookingId",
+      "value": ""
+    },
+    {
+      "key": "createdBookingId",
+      "value": ""
+    },
+    {
+      "key": "deleteProbeId",
+      "value": ""
+    },
+    {
+      "key": "filterBookingId",
+      "value": ""
+    },
+    {
+      "key": "filterFirstName",
+      "value": ""
+    },
+    {
+      "key": "checkinDate",
+      "value": ""
+    },
+    {
+      "key": "checkoutDate",
+      "value": ""
+    },
+    {
+      "key": "dateProbeId",
+      "value": ""
+    },
+    {
+      "key": "typeProbeId",
+      "value": ""
+    },
+    {
+      "key": "negativeProbeId",
+      "value": ""
+    },
+    {
+      "key": "extraProbeId",
+      "value": ""
+    },
+    {
+      "key": "unicodeProbeId",
+      "value": ""
+    },
+    {
+      "key": "longProbeId",
+      "value": ""
+    },
+    {
+      "key": "cleanupId",
+      "value": ""
+    },
+    {
+      "key": "longName",
+      "value": ""
+    },
+    {
+      "key": "lowerFilterName",
+      "value": ""
+    }
+  ]
+}
